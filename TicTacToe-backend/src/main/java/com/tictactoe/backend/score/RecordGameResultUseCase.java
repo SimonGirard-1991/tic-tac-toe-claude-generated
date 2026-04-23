@@ -1,6 +1,5 @@
 package com.tictactoe.backend.score;
 
-import com.tictactoe.backend.user.UserAccountMissingException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,7 +22,6 @@ public class RecordGameResultUseCase {
 
     @Transactional
     public Score execute(String userId, GameResult result) {
-        return scoreRepository.incrementResult(userId, result)
-                .orElseThrow(() -> new UserAccountMissingException(userId));
+        return scoreRepository.incrementResult(userId, result);
     }
 }

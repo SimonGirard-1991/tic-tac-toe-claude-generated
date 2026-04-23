@@ -1,6 +1,7 @@
 package com.tictactoe.backend.score;
 
 import com.tictactoe.backend.jooq.tables.records.ScoresRecord;
+import com.tictactoe.backend.user.UserAccountMissingException;
 import org.jooq.DSLContext;
 import org.jooq.UpdateSetFirstStep;
 import org.jooq.UpdateSetMoreStep;
@@ -14,8 +15,9 @@ import static com.tictactoe.backend.jooq.Tables.USERS;
 
 /**
  * Scores table access. Pure data-access — no HTTP semantics, no transactional
- * boundaries (those live on the use cases). Returns {@link Optional} where the
- * absence of a row is a meaningful outcome the caller must decide how to map.
+ * boundaries (those live on the use cases). Returns {@link Optional} where
+ * absence is a legitimate branch the caller must decide how to map; throws
+ * {@link UserAccountMissingException} where absence means the account is gone.
  */
 @Repository
 public class ScoreRepository {
@@ -49,15 +51,7 @@ public class ScoreRepository {
                 .execute();
     }
 
-    /**
-     * Atomically bumps the correct counter for the given result.
-     *
-     * @return the new tally, or {@link Optional#empty()} if no row was updated
-     *         (i.e. the user's score row no longer exists). The caller decides
-     *         how to surface that — the repository does not throw HTTP-shaped
-     *         exceptions.
-     */
-    public Optional<Score> incrementResult(String userId, GameResult result) {
+    public Score incrementResult(String userId, GameResult result) {
         UpdateSetFirstStep<ScoresRecord> update = dsl.update(SCORES);
         UpdateSetMoreStep<ScoresRecord> step = switch (result) {
             case WIN  -> update.set(SCORES.WINS,   SCORES.WINS.plus(1));
@@ -66,9 +60,10 @@ public class ScoreRepository {
         };
         int rows = step.where(SCORES.USER_ID.eq(userId)).execute();
         if (rows == 0) {
-            return Optional.empty();
+            throw new UserAccountMissingException(userId);
         }
-        return findByUserId(userId);
+        return findByUserId(userId)
+                .orElseThrow(() -> new UserAccountMissingException(userId));
     }
 
     public List<LeaderboardEntry> topByWins() {

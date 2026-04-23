@@ -29,8 +29,7 @@ public class GetCurrentUserUseCase {
 
     @Transactional(readOnly = true)
     public UserWithScore execute(String userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserAccountMissingException(userId));
+        User user = userRepository.getById(userId);
         // The login use case guarantees the score row exists. If it's missing
         // here, that's a real DB invariant violation (manual delete, broken
         // migration). Fall back to zero so /me still works, but WARN loudly

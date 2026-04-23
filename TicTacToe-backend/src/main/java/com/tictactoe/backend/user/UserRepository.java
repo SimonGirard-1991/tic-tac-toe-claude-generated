@@ -23,11 +23,12 @@ public class UserRepository {
         this.dsl = dsl;
     }
 
-    public Optional<User> findById(String id) {
+    public User getById(String id) {
         return dsl.selectFrom(USERS)
                 .where(USERS.ID.eq(id))
                 .fetchOptional()
-                .map(UserRepository::toDomain);
+                .map(UserRepository::toDomain)
+                .orElseThrow(() -> new UserAccountMissingException(id));
     }
 
     public Optional<User> findByGoogleSub(String googleSub) {
