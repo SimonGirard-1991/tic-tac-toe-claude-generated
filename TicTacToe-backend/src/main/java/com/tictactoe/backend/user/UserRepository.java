@@ -13,6 +13,10 @@ import static com.tictactoe.backend.jooq.Tables.USERS;
  * Users table access. Pure data-access — no transactional boundaries (those
  * live on the use cases) and no cross-aggregate side-effects (initialising the
  * score row is the login use case's job, not this repository's).
+ *
+ * <p>External identity is the tuple {@code (provider, provider_subject)}.
+ * Upsert is keyed on that tuple so concurrent first-time logins for the same
+ * provider account don't race on the unique constraint.
  */
 @Repository
 public class UserRepository {
@@ -31,48 +35,53 @@ public class UserRepository {
                 .orElseThrow(() -> new UserAccountMissingException(id));
     }
 
-    public Optional<User> findByGoogleSub(String googleSub) {
+    public Optional<User> findByProviderSubject(String provider, String providerSubject) {
         return dsl.selectFrom(USERS)
-                .where(USERS.GOOGLE_SUB.eq(googleSub))
+                .where(USERS.PROVIDER.eq(provider))
+                .and(USERS.PROVIDER_SUBJECT.eq(providerSubject))
                 .fetchOptional()
                 .map(UserRepository::toDomain);
     }
 
     /**
-     * Upsert by {@code google_sub} using a single {@code ON CONFLICT} statement
-     * so concurrent first-time logins for the same Google account don't race
-     * on the unique constraint.
+     * Upsert by {@code (provider, provider_subject)} using a single
+     * {@code ON CONFLICT} statement so concurrent first-time logins for the
+     * same provider account don't race on the unique constraint.
      *
      * <p>Returns the post-upsert row — the {@code id} may or may not be the
      * UUID generated here (on conflict the existing id is kept).
      */
-    public User upsertByGoogleSub(String googleSub,
-                                  String email,
-                                  String name,
-                                  String picture) {
+    public User upsertByProviderSubject(String provider,
+                                        String providerSubject,
+                                        String email,
+                                        String name,
+                                        String picture) {
         String newId = UUID.randomUUID().toString();
         dsl.insertInto(USERS)
                 .set(USERS.ID, newId)
-                .set(USERS.GOOGLE_SUB, googleSub)
+                .set(USERS.PROVIDER, provider)
+                .set(USERS.PROVIDER_SUBJECT, providerSubject)
                 .set(USERS.EMAIL, email)
                 .set(USERS.NAME, name)
                 .set(USERS.PICTURE, picture)
-                .onConflict(USERS.GOOGLE_SUB)
+                .onConflict(USERS.PROVIDER, USERS.PROVIDER_SUBJECT)
                 .doUpdate()
                 .set(USERS.EMAIL, email)
                 .set(USERS.NAME, name)
                 .set(USERS.PICTURE, picture)
                 .execute();
 
-        return findByGoogleSub(googleSub).orElseThrow(() ->
-                new IllegalStateException("Upsert for google_sub=" + googleSub
+        return findByProviderSubject(provider, providerSubject).orElseThrow(() ->
+                new IllegalStateException("Upsert for provider=" + provider
+                        + " subject=" + providerSubject
                         + " left no row — DB invariant broken"));
     }
 
     private static User toDomain(UsersRecord r) {
         return new User(
                 r.getId(),
-                r.getGoogleSub(),
+                r.getProvider(),
+                r.getProviderSubject(),
                 r.getEmail(),
                 r.getName(),
                 r.getPicture()

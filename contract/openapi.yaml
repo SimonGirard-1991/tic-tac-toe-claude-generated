@@ -14,9 +14,15 @@ info:
     `session` cookie is attached.
 
     ## Authentication
-    Authentication is cookie-based. A successful `POST /auth/google` sets an
-    HTTP-only `session` cookie. All endpoints except `POST /auth/google`
-    require this cookie (see the global `security` setting).
+    Authentication is cookie-based. A successful `POST /auth/oauth/{provider}`
+    sets an HTTP-only `session` cookie. All endpoints except
+    `POST /auth/oauth/{provider}` require this cookie (see the global
+    `security` setting).
+
+    New OAuth providers (GitHub, Apple, …) are added without contract changes:
+    the `{provider}` path parameter is an open string, and the request body is
+    a provider-agnostic credential envelope. Only `google` is accepted today;
+    the server rejects unknown providers with `400`.
 
 servers:
   - url: http://localhost:3001
@@ -34,22 +40,28 @@ tags:
     description: Game results and leaderboard
 
 paths:
-  /auth/google:
+  /auth/oauth/{provider}:
     post:
       tags: [auth]
-      summary: Exchange a Google ID token for a session cookie
+      summary: Exchange a provider-issued credential for a session cookie
       description: |
-        Verifies the provided Google ID token, upserts the user, and returns
-        the user with their current score. Sets an HTTP-only `session` cookie
-        used by all other endpoints.
+        Verifies the credential issued by the given OAuth/OIDC provider,
+        upserts the user, and returns the user with their current score.
+        Sets an HTTP-only `session` cookie used by all other endpoints.
+
+        The set of accepted providers is a server-side concern; adding a new
+        provider does not require a contract change. Unknown providers are
+        rejected with `400`.
       security: []
-      operationId: loginWithGoogle
+      operationId: loginWithOAuthProvider
+      parameters:
+        - $ref: '#/components/parameters/OAuthProvider'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/GoogleLoginRequest'
+              $ref: '#/components/schemas/OAuthLoginRequest'
       responses:
         '200':
           description: Authenticated. Session cookie set.
@@ -143,6 +155,23 @@ components:
       in: cookie
       name: session
 
+  parameters:
+    OAuthProvider:
+      name: provider
+      in: path
+      required: true
+      description: |
+        OAuth/OIDC provider identifier (e.g. `google`, `github`, `apple`).
+        The value is an open string so new providers can be supported without
+        a contract change. The server validates the value and returns `400`
+        for unknown providers.
+      schema:
+        type: string
+        pattern: '^[a-z0-9-]+$'
+        minLength: 1
+        maxLength: 32
+      example: google
+
   responses:
     BadRequest:
       description: The request was malformed.
@@ -158,14 +187,20 @@ components:
             $ref: '#/components/schemas/Error'
 
   schemas:
-    GoogleLoginRequest:
+    OAuthLoginRequest:
       type: object
-      required: [idToken]
+      required: [credential]
       additionalProperties: false
+      description: |
+        Provider-agnostic login envelope. The `credential` is whatever the
+        provider issues on the frontend and the server knows how to verify —
+        an OIDC ID token for Google/Apple, an authorization code for GitHub,
+        etc. Keeping this generic means new providers do not change the
+        contract.
       properties:
-        idToken:
+        credential:
           type: string
-          description: Google-issued ID token obtained on the frontend.
+          description: Provider-issued credential (ID token, authorization code, …).
           minLength: 1
 
     ResultRequest:

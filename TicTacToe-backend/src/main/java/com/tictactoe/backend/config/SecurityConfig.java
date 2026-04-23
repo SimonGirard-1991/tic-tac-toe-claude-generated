@@ -43,7 +43,12 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.POST, "/auth/google").permitAll()
+                        // Any provider under /auth/oauth/* is a login endpoint —
+                        // the server validates the {provider} path segment and
+                        // returns 400 for unknown ones. Keeping this as a single
+                        // wildcard rule means adding a provider never requires a
+                        // security-config change.
+                        .requestMatchers(HttpMethod.POST, "/auth/oauth/*").permitAll()
                         // Logout just clears a client-side cookie — nothing to revoke
                         // server-side (stateless JWT). A leaked JWT remains valid
                         // until its `exp` regardless of logout. Documented here so

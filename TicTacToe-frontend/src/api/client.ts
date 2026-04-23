@@ -4,8 +4,8 @@ import type { paths, components } from '@/api/schema'
 /**
  * Typed HTTP client generated from ../contract/openapi.yaml.
  * `credentials: "include"` is required by the contract: the backend issues
- * an HTTP-only `session` cookie on POST /auth/google and expects it back
- * on every authenticated request.
+ * an HTTP-only `session` cookie on POST /auth/oauth/{provider} and expects
+ * it back on every authenticated request.
  */
 export const api = createClient<paths>({
   baseUrl: import.meta.env.VITE_API_URL,

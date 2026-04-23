@@ -9,14 +9,25 @@
 --     strftime() at INSERT time. (jOOQ's codegen drops the expression default,
 --     which is fine — only the runtime DB cares about it.)
 --   * scores.user_id is both PK and FK — a user has exactly one score row.
+--   * Users are identified externally by (provider, provider_subject): the
+--     OAuth/OIDC provider name (e.g. "google") plus the provider-issued
+--     subject. Keeping the provider as a column — rather than hardcoding
+--     Google-specific columns — means adding GitHub/Apple/... is a schema-free
+--     change. The SAME natural person logging in via two providers will still
+--     yield two distinct user rows; account linking, if ever needed, is a
+--     separate feature.
+--   * provider_subject is widened to 128 chars: Google uses ~21-digit subs,
+--     but Apple/GitHub can be longer. 128 is comfortable headroom.
 
 CREATE TABLE users (
-    id           VARCHAR(36)  NOT NULL PRIMARY KEY,
-    google_sub   VARCHAR(64)  NOT NULL UNIQUE,
-    email        VARCHAR(320) NOT NULL,
-    name         VARCHAR(200) NOT NULL,
-    picture      VARCHAR(2048),
-    created_at   VARCHAR(40)  NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    id                VARCHAR(36)  NOT NULL PRIMARY KEY,
+    provider          VARCHAR(32)  NOT NULL,
+    provider_subject  VARCHAR(128) NOT NULL,
+    email             VARCHAR(320) NOT NULL,
+    name              VARCHAR(200) NOT NULL,
+    picture           VARCHAR(2048),
+    created_at        VARCHAR(40)  NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    UNIQUE (provider, provider_subject)
 );
 
 CREATE INDEX idx_users_email ON users(email);

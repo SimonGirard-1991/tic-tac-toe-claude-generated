@@ -33,11 +33,15 @@ server:
 
 app:
   # Unresolved `${VAR}` placeholders are caught at startup by AppProperties
-  # (Spring doesn't fail-fast on them by default). Missing any of these three
+  # (Spring doesn't fail-fast on them by default). Missing any required value
   # will abort startup with a clear IllegalStateException.
-  google:
-    # Required — Google OAuth client id (audience for ID token verification).
-    client-id: ${GOOGLE_CLIENT_ID}
+  oauth:
+    # Per-provider config. Adding a new provider = a new block here and a
+    # matching OAuthCredentialVerifier adapter — nothing else in the app
+    # changes.
+    google:
+      # Required — Google OAuth client id (audience for ID token verification).
+      client-id: ${GOOGLE_CLIENT_ID}
   session:
     # Required. Base64-encoded HMAC-SHA256 key (>= 32 bytes of entropy).
     # Generate with:  openssl rand -base64 32

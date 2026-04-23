@@ -6,7 +6,7 @@ import { qk } from '@/api/query-keys'
  * POST /auth/logout → 204 (no body) and server-side cookie expiry.
  * We flip the cache to `null` (logged-out) directly — no invalidation, since
  * the server has already told us the session is gone. The next genuine
- * change to /me (a successful login) will be seeded via useLoginWithGoogle.
+ * change to /me (a successful login) will be seeded via useLoginWithOAuth.
  *
  * Contract guarantees 204 always. If the backend ever starts returning 401
  * for an expired-cookie logout, treat it as already-logged-out (success from

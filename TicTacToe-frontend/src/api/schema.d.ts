@@ -4,7 +4,7 @@
  */
 
 export interface paths {
-    "/auth/google": {
+    "/auth/oauth/{provider}": {
         parameters: {
             query?: never;
             header?: never;
@@ -14,12 +14,16 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Exchange a Google ID token for a session cookie
-         * @description Verifies the provided Google ID token, upserts the user, and returns
-         *     the user with their current score. Sets an HTTP-only `session` cookie
-         *     used by all other endpoints.
+         * Exchange a provider-issued credential for a session cookie
+         * @description Verifies the credential issued by the given OAuth/OIDC provider,
+         *     upserts the user, and returns the user with their current score.
+         *     Sets an HTTP-only `session` cookie used by all other endpoints.
+         *
+         *     The set of accepted providers is a server-side concern; adding a new
+         *     provider does not require a contract change. Unknown providers are
+         *     rejected with `400`.
          */
-        post: operations["loginWithGoogle"];
+        post: operations["loginWithOAuthProvider"];
         delete?: never;
         options?: never;
         head?: never;
@@ -98,9 +102,16 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        GoogleLoginRequest: {
-            /** @description Google-issued ID token obtained on the frontend. */
-            idToken: string;
+        /**
+         * @description Provider-agnostic login envelope. The `credential` is whatever the
+         *     provider issues on the frontend and the server knows how to verify —
+         *     an OIDC ID token for Google/Apple, an authorization code for GitHub,
+         *     etc. Keeping this generic means new providers do not change the
+         *     contract.
+         */
+        OAuthLoginRequest: {
+            /** @description Provider-issued credential (ID token, authorization code, …). */
+            credential: string;
         };
         ResultRequest: {
             /** @enum {string} */
@@ -160,23 +171,41 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        /**
+         * @description OAuth/OIDC provider identifier (e.g. `google`, `github`, `apple`).
+         *     The value is an open string so new providers can be supported without
+         *     a contract change. The server validates the value and returns `400`
+         *     for unknown providers.
+         * @example google
+         */
+        OAuthProvider: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    loginWithGoogle: {
+    loginWithOAuthProvider: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /**
+                 * @description OAuth/OIDC provider identifier (e.g. `google`, `github`, `apple`).
+                 *     The value is an open string so new providers can be supported without
+                 *     a contract change. The server validates the value and returns `400`
+                 *     for unknown providers.
+                 * @example google
+                 */
+                provider: components["parameters"]["OAuthProvider"];
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["GoogleLoginRequest"];
+                "application/json": components["schemas"]["OAuthLoginRequest"];
             };
         };
         responses: {

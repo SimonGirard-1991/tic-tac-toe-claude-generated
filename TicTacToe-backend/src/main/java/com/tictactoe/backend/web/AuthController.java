@@ -1,16 +1,21 @@
 package com.tictactoe.backend.web;
 
 import com.tictactoe.backend.api.AuthApi;
-import com.tictactoe.backend.api.model.GoogleLoginRequestDTO;
+import com.tictactoe.backend.api.model.OAuthLoginRequestDTO;
 import com.tictactoe.backend.api.model.UserWithScoreDTO;
-import com.tictactoe.backend.auth.LoginWithGoogleUseCase;
+import com.tictactoe.backend.auth.LoginWithOAuthProviderUseCase;
 import com.tictactoe.backend.session.SessionService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
  * HTTP plumbing for the {@code /auth/*} endpoints. Holds no business logic and
- * touches no repositories — orchestration lives in {@link LoginWithGoogleUseCase}.
+ * touches no repositories — orchestration lives in
+ * {@link LoginWithOAuthProviderUseCase}.
+ *
+ * <p>Provider-agnostic: adding a new OAuth provider never changes this class.
+ * The {@code provider} path parameter is forwarded as-is to the use case,
+ * which dispatches via the {@code OAuthCredentialVerifiers} registry.
  *
  * <p>{@link SessionService} is consumed only for cookie-header construction,
  * which is a transport concern, not domain logic.
@@ -18,19 +23,20 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class AuthController implements AuthApi {
 
-    private final LoginWithGoogleUseCase loginWithGoogleUseCase;
+    private final LoginWithOAuthProviderUseCase loginUseCase;
     private final SessionService sessionService;
 
-    public AuthController(LoginWithGoogleUseCase loginWithGoogleUseCase,
+    public AuthController(LoginWithOAuthProviderUseCase loginUseCase,
                           SessionService sessionService) {
-        this.loginWithGoogleUseCase = loginWithGoogleUseCase;
+        this.loginUseCase = loginUseCase;
         this.sessionService = sessionService;
     }
 
     @Override
-    public ResponseEntity<UserWithScoreDTO> loginWithGoogle(GoogleLoginRequestDTO request) {
-        LoginWithGoogleUseCase.Result result =
-                loginWithGoogleUseCase.execute(request.getIdToken());
+    public ResponseEntity<UserWithScoreDTO> loginWithOAuthProvider(String provider,
+                                                                   OAuthLoginRequestDTO request) {
+        LoginWithOAuthProviderUseCase.Result result =
+                loginUseCase.execute(provider, request.getCredential());
         return ResponseEntity.ok()
                 .headers(sessionService.buildSessionCookieHeader(result.sessionToken()))
                 .body(ApiMappers.toUserWithScore(result.user(), result.score()));

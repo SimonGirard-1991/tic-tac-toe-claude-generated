@@ -1,8 +1,9 @@
 package com.tictactoe.backend.web;
 
 import com.tictactoe.backend.api.model.ErrorDTO;
-import com.tictactoe.backend.auth.GoogleTokenVerifier;
-import com.tictactoe.backend.auth.InvalidGoogleTokenException;
+import com.tictactoe.backend.auth.InvalidOAuthCredentialException;
+import com.tictactoe.backend.auth.OAuthVerifierUnavailableException;
+import com.tictactoe.backend.auth.UnknownOAuthProviderException;
 import com.tictactoe.backend.user.UserAccountMissingException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
@@ -70,12 +71,22 @@ public class ApiExceptionHandler {
                 .body(new ErrorDTO("FORBIDDEN", "Not allowed."));
     }
 
-    @ExceptionHandler(InvalidGoogleTokenException.class)
-    public ResponseEntity<ErrorDTO> handleInvalidGoogleToken(InvalidGoogleTokenException ex) {
+    @ExceptionHandler(UnknownOAuthProviderException.class)
+    public ResponseEntity<ErrorDTO> handleUnknownProvider(UnknownOAuthProviderException ex) {
+        // Contract: unknown providers are 400. Code is stable so the FE can
+        // distinguish "fix the provider path" from a generic validation error.
+        return ResponseEntity.badRequest()
+                .body(new ErrorDTO("UNKNOWN_PROVIDER",
+                        "Unknown OAuth provider: " + ex.provider()));
+    }
+
+    @ExceptionHandler(InvalidOAuthCredentialException.class)
+    public ResponseEntity<ErrorDTO> handleInvalidCredential(InvalidOAuthCredentialException ex) {
         // Distinct from USER_NO_LONGER_EXISTS so the FE can branch: "redo the
-        // Google OAuth dance" vs "you're logged out, log back in."
+        // OAuth dance with the provider" vs "you're logged out, log back in."
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(new ErrorDTO("INVALID_GOOGLE_TOKEN", "Invalid Google ID token."));
+                .body(new ErrorDTO("INVALID_OAUTH_CREDENTIAL",
+                        "Invalid OAuth credential for provider " + ex.provider() + "."));
     }
 
     @ExceptionHandler(UserAccountMissingException.class)
@@ -106,13 +117,13 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(status).body(new ErrorDTO(code, msg));
     }
 
-    @ExceptionHandler(GoogleTokenVerifier.TokenVerificationException.class)
-    public ResponseEntity<ErrorDTO> handleGoogleVerifyFailure(
-            GoogleTokenVerifier.TokenVerificationException ex) {
-        log.warn("Google token verification infrastructure error", ex);
+    @ExceptionHandler(OAuthVerifierUnavailableException.class)
+    public ResponseEntity<ErrorDTO> handleVerifierUnavailable(OAuthVerifierUnavailableException ex) {
+        log.warn("OAuth verifier infrastructure error for provider={}", ex.provider(), ex);
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                 .body(new ErrorDTO("UPSTREAM_UNAVAILABLE",
-                        "Unable to verify Google ID token at this time."));
+                        "Unable to verify OAuth credential for provider " + ex.provider()
+                                + " at this time."));
     }
 
     @ExceptionHandler(Exception.class)
