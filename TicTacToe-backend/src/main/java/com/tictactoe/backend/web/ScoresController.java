@@ -1,9 +1,9 @@
 package com.tictactoe.backend.web;
 
 import com.tictactoe.backend.api.ScoresApi;
-import com.tictactoe.backend.api.model.LeaderboardEntry;
-import com.tictactoe.backend.api.model.ResultRequest;
-import com.tictactoe.backend.api.model.Score;
+import com.tictactoe.backend.api.model.LeaderboardEntryDTO;
+import com.tictactoe.backend.api.model.ResultRequestDTO;
+import com.tictactoe.backend.api.model.ScoreDTO;
 import com.tictactoe.backend.score.GetLeaderboardUseCase;
 import com.tictactoe.backend.score.RecordGameResultUseCase;
 import com.tictactoe.backend.session.AuthenticatedUser;
@@ -29,7 +29,7 @@ public class ScoresController implements ScoresApi {
     }
 
     @Override
-    public ResponseEntity<Score> recordResult(ResultRequest request) {
+    public ResponseEntity<ScoreDTO> recordResult(ResultRequestDTO request) {
         AuthenticatedUser principal = AuthenticatedUser.current();
         com.tictactoe.backend.score.Score updated = recordGameResultUseCase.execute(
                 principal.userId(),
@@ -39,8 +39,8 @@ public class ScoresController implements ScoresApi {
     }
 
     @Override
-    public ResponseEntity<List<LeaderboardEntry>> getLeaderboard() {
-        List<LeaderboardEntry> entries = getLeaderboardUseCase.execute().stream()
+    public ResponseEntity<List<LeaderboardEntryDTO>> getLeaderboard() {
+        List<LeaderboardEntryDTO> entries = getLeaderboardUseCase.execute().stream()
                 .map(ApiMappers::toLeaderboardEntry)
                 .toList();
         return ResponseEntity.ok(entries);

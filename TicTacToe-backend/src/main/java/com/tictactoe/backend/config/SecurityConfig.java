@@ -1,6 +1,6 @@
 package com.tictactoe.backend.config;
 
-import com.tictactoe.backend.api.model.Error;
+import com.tictactoe.backend.api.model.ErrorDTO;
 import tools.jackson.databind.ObjectMapper;
 import com.tictactoe.backend.session.SessionAuthenticationFilter;
 import jakarta.servlet.http.HttpServletResponse;
@@ -67,7 +67,7 @@ public class SecurityConfig {
             res.setContentType(MediaType.APPLICATION_JSON_VALUE);
             res.setCharacterEncoding("UTF-8");
             objectMapper.writeValue(res.getOutputStream(),
-                    new Error("UNAUTHORIZED", "Missing or invalid session."));
+                    new ErrorDTO("UNAUTHORIZED", "Missing or invalid session."));
         };
     }
 

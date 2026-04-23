@@ -86,6 +86,11 @@ openApiGenerate {
     apiPackage.set("com.tictactoe.backend.api")
     modelPackage.set("com.tictactoe.backend.api.model")
     invokerPackage.set("com.tictactoe.backend.api.invoker")
+    // Suffix generated DTOs so they don't collide with domain types of the
+    // same name (e.g. domain `User` vs generated `UserDTO`). Keeping the
+    // suffix in the DTO name also makes transport/domain boundary crossings
+    // obvious at call sites.
+    modelNameSuffix.set("DTO")
     generateApiTests.set(false)
     generateModelTests.set(false)
     generateApiDocumentation.set(false)

@@ -1,6 +1,6 @@
 package com.tictactoe.backend.web;
 
-import com.tictactoe.backend.api.model.Error;
+import com.tictactoe.backend.api.model.ErrorDTO;
 import com.tictactoe.backend.auth.GoogleTokenVerifier;
 import com.tictactoe.backend.auth.InvalidGoogleTokenException;
 import com.tictactoe.backend.user.UserAccountMissingException;
@@ -34,63 +34,63 @@ public class ApiExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Error> handleValidation(MethodArgumentNotValidException ex) {
+    public ResponseEntity<ErrorDTO> handleValidation(MethodArgumentNotValidException ex) {
         return ResponseEntity.badRequest()
-                .body(new Error("VALIDATION_FAILED", firstFieldError(ex)));
+                .body(new ErrorDTO("VALIDATION_FAILED", firstFieldError(ex)));
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
-    public ResponseEntity<Error> handleConstraintViolation(ConstraintViolationException ex) {
+    public ResponseEntity<ErrorDTO> handleConstraintViolation(ConstraintViolationException ex) {
         return ResponseEntity.badRequest()
-                .body(new Error("VALIDATION_FAILED", ex.getMessage()));
+                .body(new ErrorDTO("VALIDATION_FAILED", ex.getMessage()));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
-    public ResponseEntity<Error> handleUnreadable(HttpMessageNotReadableException ex) {
+    public ResponseEntity<ErrorDTO> handleUnreadable(HttpMessageNotReadableException ex) {
         return ResponseEntity.badRequest()
-                .body(new Error("MALFORMED_REQUEST", "Request body is missing or malformed."));
+                .body(new ErrorDTO("MALFORMED_REQUEST", "Request body is missing or malformed."));
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
-    public ResponseEntity<Error> handleMethodNotAllowed(HttpRequestMethodNotSupportedException ex) {
+    public ResponseEntity<ErrorDTO> handleMethodNotAllowed(HttpRequestMethodNotSupportedException ex) {
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
-                .body(new Error("METHOD_NOT_ALLOWED",
+                .body(new ErrorDTO("METHOD_NOT_ALLOWED",
                         "HTTP method " + ex.getMethod() + " not allowed on this endpoint."));
     }
 
     @ExceptionHandler(NoResourceFoundException.class)
-    public ResponseEntity<Error> handleNoResource(NoResourceFoundException ex) {
+    public ResponseEntity<ErrorDTO> handleNoResource(NoResourceFoundException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(new Error("NOT_FOUND", "No such resource: " + ex.getResourcePath()));
+                .body(new ErrorDTO("NOT_FOUND", "No such resource: " + ex.getResourcePath()));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<Error> handleAccessDenied(AccessDeniedException ex) {
+    public ResponseEntity<ErrorDTO> handleAccessDenied(AccessDeniedException ex) {
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                .body(new Error("FORBIDDEN", "Not allowed."));
+                .body(new ErrorDTO("FORBIDDEN", "Not allowed."));
     }
 
     @ExceptionHandler(InvalidGoogleTokenException.class)
-    public ResponseEntity<Error> handleInvalidGoogleToken(InvalidGoogleTokenException ex) {
+    public ResponseEntity<ErrorDTO> handleInvalidGoogleToken(InvalidGoogleTokenException ex) {
         // Distinct from USER_NO_LONGER_EXISTS so the FE can branch: "redo the
         // Google OAuth dance" vs "you're logged out, log back in."
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(new Error("INVALID_GOOGLE_TOKEN", "Invalid Google ID token."));
+                .body(new ErrorDTO("INVALID_GOOGLE_TOKEN", "Invalid Google ID token."));
     }
 
     @ExceptionHandler(UserAccountMissingException.class)
-    public ResponseEntity<Error> handleUserMissing(UserAccountMissingException ex) {
+    public ResponseEntity<ErrorDTO> handleUserMissing(UserAccountMissingException ex) {
         // Authenticated session whose user has been deleted — same HTTP outcome
         // to the client as not being authenticated, but a distinct error code
         // so the FE can clear local state and prompt re-login. WARN so an
         // on-call engineer can correlate the 401 with whatever removed the row.
         log.warn("Authenticated session referenced missing user id={}", ex.userId());
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(new Error("USER_NO_LONGER_EXISTS", "User no longer exists."));
+                .body(new ErrorDTO("USER_NO_LONGER_EXISTS", "User no longer exists."));
     }
 
     @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<Error> handleResponseStatus(ResponseStatusException ex) {
+    public ResponseEntity<ErrorDTO> handleResponseStatus(ResponseStatusException ex) {
         // Defensive fallback. Use cases and repositories should not throw this
         // (they throw domain exceptions instead) — but Spring itself raises it
         // in a few places, so we still need to map it.
@@ -103,23 +103,23 @@ public class ApiExceptionHandler {
             default           -> "ERROR";
         };
         String msg = ex.getReason() != null ? ex.getReason() : status.getReasonPhrase();
-        return ResponseEntity.status(status).body(new Error(code, msg));
+        return ResponseEntity.status(status).body(new ErrorDTO(code, msg));
     }
 
     @ExceptionHandler(GoogleTokenVerifier.TokenVerificationException.class)
-    public ResponseEntity<Error> handleGoogleVerifyFailure(
+    public ResponseEntity<ErrorDTO> handleGoogleVerifyFailure(
             GoogleTokenVerifier.TokenVerificationException ex) {
         log.warn("Google token verification infrastructure error", ex);
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
-                .body(new Error("UPSTREAM_UNAVAILABLE",
+                .body(new ErrorDTO("UPSTREAM_UNAVAILABLE",
                         "Unable to verify Google ID token at this time."));
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Error> handleUnexpected(Exception ex) {
+    public ResponseEntity<ErrorDTO> handleUnexpected(Exception ex) {
         log.error("Unhandled exception", ex);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new Error("INTERNAL_ERROR", "An unexpected error occurred."));
+                .body(new ErrorDTO("INTERNAL_ERROR", "An unexpected error occurred."));
     }
 
     private static String firstFieldError(MethodArgumentNotValidException ex) {

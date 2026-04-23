@@ -1,10 +1,10 @@
 package com.tictactoe.backend.web;
 
-import com.tictactoe.backend.api.model.LeaderboardEntry;
-import com.tictactoe.backend.api.model.ResultRequest;
-import com.tictactoe.backend.api.model.Score;
-import com.tictactoe.backend.api.model.User;
-import com.tictactoe.backend.api.model.UserWithScore;
+import com.tictactoe.backend.api.model.LeaderboardEntryDTO;
+import com.tictactoe.backend.api.model.ResultRequestDTO;
+import com.tictactoe.backend.api.model.ScoreDTO;
+import com.tictactoe.backend.api.model.UserDTO;
+import com.tictactoe.backend.api.model.UserWithScoreDTO;
 import com.tictactoe.backend.score.GameResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,9 +15,10 @@ import java.net.URISyntaxException;
 /**
  * Static factory methods between domain types and OpenAPI-generated DTOs.
  *
- * <p>Kept in one place so the two naming collisions ({@code User}, {@code Score}
- * both exist as domain records <em>and</em> generated DTOs) don't leak into
- * every controller.
+ * <p>DTOs carry the {@code DTO} suffix (configured via
+ * {@code modelNameSuffix} in build.gradle.kts) so transport types never
+ * collide with their domain counterparts ({@code User}, {@code Score},
+ * {@code UserWithScore}, {@code LeaderboardEntry}).
  */
 final class ApiMappers {
 
@@ -25,23 +26,23 @@ final class ApiMappers {
 
     private ApiMappers() {}
 
-    static UserWithScore toUserWithScore(com.tictactoe.backend.user.User domainUser,
-                                         com.tictactoe.backend.score.Score domainScore) {
-        return new UserWithScore(toUser(domainUser), toScore(domainScore));
+    static UserWithScoreDTO toUserWithScore(com.tictactoe.backend.user.User domainUser,
+                                            com.tictactoe.backend.score.Score domainScore) {
+        return new UserWithScoreDTO(toUser(domainUser), toScore(domainScore));
     }
 
-    static User toUser(com.tictactoe.backend.user.User domainUser) {
-        User apiUser = new User(domainUser.id(), domainUser.email(), domainUser.name());
-        apiUser.setPicture(toUri(domainUser.picture()));
-        return apiUser;
+    static UserDTO toUser(com.tictactoe.backend.user.User domainUser) {
+        UserDTO dto = new UserDTO(domainUser.id(), domainUser.email(), domainUser.name());
+        dto.setPicture(toUri(domainUser.picture()));
+        return dto;
     }
 
-    static Score toScore(com.tictactoe.backend.score.Score domainScore) {
-        return new Score(domainScore.wins(), domainScore.losses(), domainScore.draws());
+    static ScoreDTO toScore(com.tictactoe.backend.score.Score domainScore) {
+        return new ScoreDTO(domainScore.wins(), domainScore.losses(), domainScore.draws());
     }
 
-    static LeaderboardEntry toLeaderboardEntry(com.tictactoe.backend.score.LeaderboardEntry e) {
-        LeaderboardEntry dto = new LeaderboardEntry(e.name(), e.wins());
+    static LeaderboardEntryDTO toLeaderboardEntry(com.tictactoe.backend.score.LeaderboardEntry e) {
+        LeaderboardEntryDTO dto = new LeaderboardEntryDTO(e.name(), e.wins());
         dto.setPicture(toUri(e.picture()));
         return dto;
     }
@@ -50,7 +51,7 @@ final class ApiMappers {
      * API enum → domain enum. Kept here so the controller doesn't carry a
      * tiny private switch.
      */
-    static GameResult toDomain(ResultRequest.ResultEnum apiEnum) {
+    static GameResult toDomain(ResultRequestDTO.ResultEnum apiEnum) {
         return switch (apiEnum) {
             case WIN  -> GameResult.WIN;
             case LOSS -> GameResult.LOSS;

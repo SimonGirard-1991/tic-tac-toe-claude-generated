@@ -1,7 +1,7 @@
 package com.tictactoe.backend.web;
 
 import com.tictactoe.backend.api.MeApi;
-import com.tictactoe.backend.api.model.UserWithScore;
+import com.tictactoe.backend.api.model.UserWithScoreDTO;
 import com.tictactoe.backend.session.AuthenticatedUser;
 import com.tictactoe.backend.user.GetCurrentUserUseCase;
 import org.springframework.http.ResponseEntity;
@@ -22,7 +22,7 @@ public class MeController implements MeApi {
     }
 
     @Override
-    public ResponseEntity<UserWithScore> getMe() {
+    public ResponseEntity<UserWithScoreDTO> getMe() {
         AuthenticatedUser principal = AuthenticatedUser.current();
         com.tictactoe.backend.user.UserWithScore result =
                 getCurrentUserUseCase.execute(principal.userId());

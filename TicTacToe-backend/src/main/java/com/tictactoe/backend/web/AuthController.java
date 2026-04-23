@@ -1,8 +1,8 @@
 package com.tictactoe.backend.web;
 
 import com.tictactoe.backend.api.AuthApi;
-import com.tictactoe.backend.api.model.GoogleLoginRequest;
-import com.tictactoe.backend.api.model.UserWithScore;
+import com.tictactoe.backend.api.model.GoogleLoginRequestDTO;
+import com.tictactoe.backend.api.model.UserWithScoreDTO;
 import com.tictactoe.backend.auth.LoginWithGoogleUseCase;
 import com.tictactoe.backend.session.SessionService;
 import org.springframework.http.ResponseEntity;
@@ -28,7 +28,7 @@ public class AuthController implements AuthApi {
     }
 
     @Override
-    public ResponseEntity<UserWithScore> loginWithGoogle(GoogleLoginRequest request) {
+    public ResponseEntity<UserWithScoreDTO> loginWithGoogle(GoogleLoginRequestDTO request) {
         LoginWithGoogleUseCase.Result result =
                 loginWithGoogleUseCase.execute(request.getIdToken());
         return ResponseEntity.ok()
