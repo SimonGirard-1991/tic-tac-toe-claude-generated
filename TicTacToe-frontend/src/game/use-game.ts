@@ -13,7 +13,11 @@ import {
   toOutcome,
 } from '@/game/logic'
 
-const AI_MOVE_DELAY_MS = 400
+/**
+ * Exported so tests can advance fake timers by exactly this amount instead
+ * of duplicating the constant. If you change the delay, tests follow.
+ */
+export const AI_MOVE_DELAY_MS = 400
 
 export type UseGameArgs = {
   /** Called exactly once per game when the game ends. */

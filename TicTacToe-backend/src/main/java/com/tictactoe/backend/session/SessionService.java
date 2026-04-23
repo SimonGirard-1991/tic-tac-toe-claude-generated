@@ -48,7 +48,11 @@ public class SessionService {
         byte[] secretBytes;
         try {
             secretBytes = Decoders.BASE64.decode(appProperties.session().secret());
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | io.jsonwebtoken.io.DecodingException e) {
+            // jjwt's Decoders.BASE64 throws its own DecodingException (a
+            // RuntimeException that does NOT extend IllegalArgumentException),
+            // so both branches have to be caught to present a single friendly
+            // startup failure instead of a raw stacktrace.
             throw new IllegalStateException(
                     "app.session.secret must be valid base64 (openssl rand -base64 32)", e);
         }

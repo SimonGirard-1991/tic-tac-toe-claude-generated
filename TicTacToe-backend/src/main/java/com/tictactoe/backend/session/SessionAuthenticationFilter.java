@@ -23,6 +23,12 @@ import java.util.Optional;
  * <p>Failure is silent: unauthenticated requests simply proceed without an
  * authentication — Spring Security's authorization rules downstream decide
  * whether 401 is appropriate.
+ *
+ * <p><strong>Note for {@code @WebMvcTest} slice tests</strong>: this class is a
+ * {@code @Component} and will be picked up by the slice. If your controller
+ * doesn't otherwise need {@link SessionService}, add a
+ * {@code @MockitoBean SessionService} to satisfy the filter's transitive
+ * constructor dependency — otherwise the slice context fails to load.
  */
 @Component
 public class SessionAuthenticationFilter extends OncePerRequestFilter {

@@ -70,7 +70,16 @@ dependencies {
 
     // --- Test ---
     testImplementation("org.springframework.boot:spring-boot-starter-test")
+    // Spring Boot 4 moved @WebMvcTest / @AutoConfigureMockMvc / MockMvc slice
+    // support into a dedicated starter (`spring-boot-starter-webmvc-test`) —
+    // without it the test slice annotations aren't on the classpath.
+    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.security:spring-security-test")
+    // ArchUnit — structural/layering tests. Runs on every build (fast) and is
+    // the only memory of hexagonal boundaries that survives team turnover.
+    // 1.4.1+ is required for Java 25 class-file (major version 69) support;
+    // 1.4.2 is the current release.
+    testImplementation("com.tngtech.archunit:archunit-junit5:1.4.2")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

@@ -1,0 +1,84 @@
+# Frontend CI — gates every PR on lint, typecheck, tests, and a production
+# build. Tests without CI rot; this is the thing that keeps them honest.
+#
+# Path filtering: this workflow only runs when something that could affect
+# the frontend changes. The `contract/` directory is included because the
+# frontend's API types are generated from it at build time — a contract
+# tweak must rebuild and retest the frontend.
+name: Frontend CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'TicTacToe-frontend/**'
+      - 'contract/**'
+      - '.github/workflows/frontend-ci.yml'
+  pull_request:
+    paths:
+      - 'TicTacToe-frontend/**'
+      - 'contract/**'
+      - '.github/workflows/frontend-ci.yml'
+
+# Cancel in-flight runs when a new commit lands on the same ref. Saves CI
+# minutes and ensures you see results from the most recent commit only.
+concurrency:
+  group: frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least-privilege by default. This workflow only reads the repo — no
+# comments, no writes. Anything broader should be declared at the job
+# level on a case-by-case basis.
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    # Without a cap, a hung job eats the default 6-hour budget. 15 minutes
+    # is generous for this repo; trim once we know the real p99.
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: TicTacToe-frontend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          # Pin to the Node version used locally so behaviour matches.
+          node-version: '24'
+          # Cache the npm store keyed on the lockfile. Cuts a cold install
+          # from ~45s to ~5s.
+          cache: 'npm'
+          cache-dependency-path: TicTacToe-frontend/package-lock.json
+
+      - name: Install dependencies
+        # `legacy-peer-deps=true` is set in .npmrc to work around the
+        # pre-existing typescript@6 vs openapi-typescript@7 peer conflict,
+        # so a plain `npm ci` picks it up automatically. That keeps the
+        # local-dev and CI install commands identical.
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        # Runs `tsc -b --noEmit` across app + node tsconfigs. Catches
+        # type regressions that ESLint doesn't.
+        run: npm run typecheck
+
+      - name: Test
+        # `test:run` is vitest's one-shot mode (no watch). Never use the
+        # default `test` script in CI — it hangs forever in watch mode.
+        run: npm run test:run
+
+      - name: Build
+        # A passing build is the final gate: tree-shakes, bundles, and
+        # runs the prod TS compile. Catches things that only surface at
+        # build time (e.g. dynamic import typos, env-dependent code paths).
+        run: npm run build
