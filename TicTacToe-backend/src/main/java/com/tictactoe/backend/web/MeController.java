@@ -2,34 +2,30 @@ package com.tictactoe.backend.web;
 
 import com.tictactoe.backend.api.MeApi;
 import com.tictactoe.backend.api.model.UserWithScore;
-import com.tictactoe.backend.score.Score;
-import com.tictactoe.backend.score.ScoreRepository;
 import com.tictactoe.backend.session.AuthenticatedUser;
-import com.tictactoe.backend.user.User;
-import com.tictactoe.backend.user.UserRepository;
+import com.tictactoe.backend.user.GetCurrentUserUseCase;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
-import static org.springframework.http.HttpStatus.UNAUTHORIZED;
-
+/**
+ * HTTP plumbing for {@code GET /me}. The principal lookup
+ * ({@link AuthenticatedUser#current()}) is a Spring-Security boundary concern
+ * and stays in the controller; everything else is delegated.
+ */
 @RestController
 public class MeController implements MeApi {
 
-    private final UserRepository userRepository;
-    private final ScoreRepository scoreRepository;
+    private final GetCurrentUserUseCase getCurrentUserUseCase;
 
-    public MeController(UserRepository userRepository, ScoreRepository scoreRepository) {
-        this.userRepository = userRepository;
-        this.scoreRepository = scoreRepository;
+    public MeController(GetCurrentUserUseCase getCurrentUserUseCase) {
+        this.getCurrentUserUseCase = getCurrentUserUseCase;
     }
 
     @Override
     public ResponseEntity<UserWithScore> getMe() {
         AuthenticatedUser principal = AuthenticatedUser.current();
-        User user = userRepository.findById(principal.userId())
-                .orElseThrow(() -> new ResponseStatusException(UNAUTHORIZED, "User no longer exists"));
-        Score score = scoreRepository.findByUserId(user.id()).orElse(Score.zero());
-        return ResponseEntity.ok(ApiMappers.toUserWithScore(user, score));
+        com.tictactoe.backend.user.UserWithScore result =
+                getCurrentUserUseCase.execute(principal.userId());
+        return ResponseEntity.ok(ApiMappers.toUserWithScore(result.user(), result.score()));
     }
 }

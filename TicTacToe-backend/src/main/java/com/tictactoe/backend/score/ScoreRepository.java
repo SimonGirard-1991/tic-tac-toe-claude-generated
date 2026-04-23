@@ -4,12 +4,7 @@ import com.tictactoe.backend.jooq.tables.records.ScoresRecord;
 import org.jooq.DSLContext;
 import org.jooq.UpdateSetFirstStep;
 import org.jooq.UpdateSetMoreStep;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Optional;
@@ -17,10 +12,13 @@ import java.util.Optional;
 import static com.tictactoe.backend.jooq.Tables.SCORES;
 import static com.tictactoe.backend.jooq.Tables.USERS;
 
+/**
+ * Scores table access. Pure data-access — no HTTP semantics, no transactional
+ * boundaries (those live on the use cases). Returns {@link Optional} where the
+ * absence of a row is a meaningful outcome the caller must decide how to map.
+ */
 @Repository
 public class ScoreRepository {
-
-    private static final Logger log = LoggerFactory.getLogger(ScoreRepository.class);
 
     private static final int LEADERBOARD_SIZE = 10;
 
@@ -38,13 +36,28 @@ public class ScoreRepository {
     }
 
     /**
-     * Atomically bumps the correct counter for the given result and returns
-     * the new tally. Single-statement UPDATE — no read-modify-write race.
-     * 401s if the user's score row is missing (e.g. the account was deleted
-     * between the session being minted and the request landing).
+     * Idempotent score-row initialisation for a freshly-seen user. Safe under
+     * concurrent first-login races for the same user.
      */
-    @Transactional
-    public Score incrementResult(String userId, GameResult result) {
+    public void ensureRowExists(String userId) {
+        dsl.insertInto(SCORES)
+                .set(SCORES.USER_ID, userId)
+                .set(SCORES.WINS, 0)
+                .set(SCORES.LOSSES, 0)
+                .set(SCORES.DRAWS, 0)
+                .onConflictDoNothing()
+                .execute();
+    }
+
+    /**
+     * Atomically bumps the correct counter for the given result.
+     *
+     * @return the new tally, or {@link Optional#empty()} if no row was updated
+     *         (i.e. the user's score row no longer exists). The caller decides
+     *         how to surface that — the repository does not throw HTTP-shaped
+     *         exceptions.
+     */
+    public Optional<Score> incrementResult(String userId, GameResult result) {
         UpdateSetFirstStep<ScoresRecord> update = dsl.update(SCORES);
         UpdateSetMoreStep<ScoresRecord> step = switch (result) {
             case WIN  -> update.set(SCORES.WINS,   SCORES.WINS.plus(1));
@@ -52,21 +65,10 @@ public class ScoreRepository {
             case DRAW -> update.set(SCORES.DRAWS,  SCORES.DRAWS.plus(1));
         };
         int rows = step.where(SCORES.USER_ID.eq(userId)).execute();
-
         if (rows == 0) {
-            // Only path here: the user was deleted after authentication. The
-            // scaffold has no delete endpoint, so this would surface a bug —
-            // WARN rather than swallow, so an on-call engineer can correlate
-            // the 401 with whatever removed the row.
-            log.warn("incrementResult affected 0 rows — scores row missing for userId={}", userId);
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED, "User no longer exists");
+            return Optional.empty();
         }
-
-        return findByUserId(userId).orElseThrow(() ->
-                new IllegalStateException(
-                        "Score row vanished for user " + userId
-                                + " between UPDATE and SELECT — DB invariant broken"));
+        return findByUserId(userId);
     }
 
     public List<LeaderboardEntry> topByWins() {
@@ -85,6 +87,4 @@ public class ScoreRepository {
     private static Score toDomain(ScoresRecord r) {
         return new Score(r.getWins(), r.getLosses(), r.getDraws());
     }
-
-    public record LeaderboardEntry(String name, String picture, int wins) {}
 }

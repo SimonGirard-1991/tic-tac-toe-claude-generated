@@ -2,6 +2,8 @@ package com.tictactoe.backend.web;
 
 import com.tictactoe.backend.api.model.Error;
 import com.tictactoe.backend.auth.GoogleTokenVerifier;
+import com.tictactoe.backend.auth.InvalidGoogleTokenException;
+import com.tictactoe.backend.user.UserAccountMissingException;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,6 +23,10 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
  *
  * <p>Error codes are stable identifiers the frontend can branch on; messages
  * are human-readable. Stack traces never leak to clients.
+ *
+ * <p>This is the single place where domain exceptions are mapped to HTTP
+ * status codes — use cases and repositories never throw transport-shaped
+ * exceptions ({@code ResponseStatusException}).
  */
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -60,15 +66,34 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Error> handleAccessDenied(AccessDeniedException ex) {
-        // Defensive — authenticated but lacks permission. No endpoints in the
-        // scaffold actually use role-based authz, so this should never fire,
-        // but keep it so upgrading to roles later doesn't leak a raw 403 page.
         return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(new Error("FORBIDDEN", "Not allowed."));
     }
 
+    @ExceptionHandler(InvalidGoogleTokenException.class)
+    public ResponseEntity<Error> handleInvalidGoogleToken(InvalidGoogleTokenException ex) {
+        // Distinct from USER_NO_LONGER_EXISTS so the FE can branch: "redo the
+        // Google OAuth dance" vs "you're logged out, log back in."
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(new Error("INVALID_GOOGLE_TOKEN", "Invalid Google ID token."));
+    }
+
+    @ExceptionHandler(UserAccountMissingException.class)
+    public ResponseEntity<Error> handleUserMissing(UserAccountMissingException ex) {
+        // Authenticated session whose user has been deleted — same HTTP outcome
+        // to the client as not being authenticated, but a distinct error code
+        // so the FE can clear local state and prompt re-login. WARN so an
+        // on-call engineer can correlate the 401 with whatever removed the row.
+        log.warn("Authenticated session referenced missing user id={}", ex.userId());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(new Error("USER_NO_LONGER_EXISTS", "User no longer exists."));
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Error> handleResponseStatus(ResponseStatusException ex) {
+        // Defensive fallback. Use cases and repositories should not throw this
+        // (they throw domain exceptions instead) — but Spring itself raises it
+        // in a few places, so we still need to map it.
         HttpStatus status = HttpStatus.valueOf(ex.getStatusCode().value());
         String code = switch (status) {
             case UNAUTHORIZED -> "UNAUTHORIZED";

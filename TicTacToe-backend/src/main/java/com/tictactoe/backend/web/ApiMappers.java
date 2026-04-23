@@ -1,10 +1,11 @@
 package com.tictactoe.backend.web;
 
 import com.tictactoe.backend.api.model.LeaderboardEntry;
+import com.tictactoe.backend.api.model.ResultRequest;
 import com.tictactoe.backend.api.model.Score;
 import com.tictactoe.backend.api.model.User;
 import com.tictactoe.backend.api.model.UserWithScore;
-import com.tictactoe.backend.score.ScoreRepository;
+import com.tictactoe.backend.score.GameResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -12,7 +13,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 
 /**
- * Static factory methods from domain types to OpenAPI-generated DTOs.
+ * Static factory methods between domain types and OpenAPI-generated DTOs.
  *
  * <p>Kept in one place so the two naming collisions ({@code User}, {@code Score}
  * both exist as domain records <em>and</em> generated DTOs) don't leak into
@@ -39,10 +40,22 @@ final class ApiMappers {
         return new Score(domainScore.wins(), domainScore.losses(), domainScore.draws());
     }
 
-    static LeaderboardEntry toLeaderboardEntry(ScoreRepository.LeaderboardEntry e) {
+    static LeaderboardEntry toLeaderboardEntry(com.tictactoe.backend.score.LeaderboardEntry e) {
         LeaderboardEntry dto = new LeaderboardEntry(e.name(), e.wins());
         dto.setPicture(toUri(e.picture()));
         return dto;
+    }
+
+    /**
+     * API enum → domain enum. Kept here so the controller doesn't carry a
+     * tiny private switch.
+     */
+    static GameResult toDomain(ResultRequest.ResultEnum apiEnum) {
+        return switch (apiEnum) {
+            case WIN  -> GameResult.WIN;
+            case LOSS -> GameResult.LOSS;
+            case DRAW -> GameResult.DRAW;
+        };
     }
 
     /**

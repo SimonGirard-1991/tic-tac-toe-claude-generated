@@ -3,17 +3,16 @@ package com.tictactoe.backend.user;
 import com.tictactoe.backend.jooq.tables.records.UsersRecord;
 import org.jooq.DSLContext;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 import java.util.UUID;
 
-import static com.tictactoe.backend.jooq.Tables.SCORES;
 import static com.tictactoe.backend.jooq.Tables.USERS;
 
 /**
- * Users table access. Keeps SQL narrow and intention-revealing — no
- * {@code save(Entity)} catch-alls.
+ * Users table access. Pure data-access — no transactional boundaries (those
+ * live on the use cases) and no cross-aggregate side-effects (initialising the
+ * score row is the login use case's job, not this repository's).
  */
 @Repository
 public class UserRepository {
@@ -41,18 +40,15 @@ public class UserRepository {
     /**
      * Upsert by {@code google_sub} using a single {@code ON CONFLICT} statement
      * so concurrent first-time logins for the same Google account don't race
-     * on the unique constraint. Also ensures the matching {@code scores} row
-     * exists (likewise via {@code ON CONFLICT}), so downstream /me and
-     * /scores/result calls never NPE-guard on a missing score row.
+     * on the unique constraint.
+     *
+     * <p>Returns the post-upsert row — the {@code id} may or may not be the
+     * UUID generated here (on conflict the existing id is kept).
      */
-    @Transactional
     public User upsertByGoogleSub(String googleSub,
                                   String email,
                                   String name,
                                   String picture) {
-        // SQLite's ON CONFLICT (google_sub) DO UPDATE is idempotent under
-        // concurrent inserts. We generate a fresh UUID for the INSERT path;
-        // on conflict, the existing id is kept (we don't touch USERS.ID).
         String newId = UUID.randomUUID().toString();
         dsl.insertInto(USERS)
                 .set(USERS.ID, newId)
@@ -67,23 +63,9 @@ public class UserRepository {
                 .set(USERS.PICTURE, picture)
                 .execute();
 
-        // Read back after upsert — this is the authoritative id (may or may
-        // not be the newId we just generated).
-        User user = findByGoogleSub(googleSub).orElseThrow(() ->
+        return findByGoogleSub(googleSub).orElseThrow(() ->
                 new IllegalStateException("Upsert for google_sub=" + googleSub
                         + " left no row — DB invariant broken"));
-
-        // Idempotent score-row init: safe under races with a concurrent
-        // first-login for the same user.
-        dsl.insertInto(SCORES)
-                .set(SCORES.USER_ID, user.id())
-                .set(SCORES.WINS, 0)
-                .set(SCORES.LOSSES, 0)
-                .set(SCORES.DRAWS, 0)
-                .onConflictDoNothing()
-                .execute();
-
-        return user;
     }
 
     private static User toDomain(UsersRecord r) {

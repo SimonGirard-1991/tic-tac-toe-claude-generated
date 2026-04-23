@@ -1,66 +1,46 @@
 package com.tictactoe.backend.web;
 
-import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
 import com.tictactoe.backend.api.AuthApi;
 import com.tictactoe.backend.api.model.GoogleLoginRequest;
 import com.tictactoe.backend.api.model.UserWithScore;
-import com.tictactoe.backend.auth.GoogleTokenVerifier;
-import com.tictactoe.backend.score.Score;
-import com.tictactoe.backend.score.ScoreRepository;
+import com.tictactoe.backend.auth.LoginWithGoogleUseCase;
 import com.tictactoe.backend.session.SessionService;
-import com.tictactoe.backend.user.User;
-import com.tictactoe.backend.user.UserRepository;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
-import java.util.Optional;
-
+/**
+ * HTTP plumbing for the {@code /auth/*} endpoints. Holds no business logic and
+ * touches no repositories — orchestration lives in {@link LoginWithGoogleUseCase}.
+ *
+ * <p>{@link SessionService} is consumed only for cookie-header construction,
+ * which is a transport concern, not domain logic.
+ */
 @RestController
 public class AuthController implements AuthApi {
 
-    private final GoogleTokenVerifier googleTokenVerifier;
+    private final LoginWithGoogleUseCase loginWithGoogleUseCase;
     private final SessionService sessionService;
-    private final UserRepository userRepository;
-    private final ScoreRepository scoreRepository;
 
-    public AuthController(GoogleTokenVerifier googleTokenVerifier,
-                          SessionService sessionService,
-                          UserRepository userRepository,
-                          ScoreRepository scoreRepository) {
-        this.googleTokenVerifier = googleTokenVerifier;
+    public AuthController(LoginWithGoogleUseCase loginWithGoogleUseCase,
+                          SessionService sessionService) {
+        this.loginWithGoogleUseCase = loginWithGoogleUseCase;
         this.sessionService = sessionService;
-        this.userRepository = userRepository;
-        this.scoreRepository = scoreRepository;
     }
 
     @Override
     public ResponseEntity<UserWithScore> loginWithGoogle(GoogleLoginRequest request) {
-        // A bad/expired Google token is an authentication failure from the
-        // upstream (401), not a permission failure (403). Using AccessDeniedException
-        // would route through Spring Security's ExceptionTranslationFilter and
-        // produce a 403 via the default AccessDeniedHandler — wrong semantics.
-        GoogleIdToken.Payload payload = googleTokenVerifier.verify(request.getIdToken())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.UNAUTHORIZED, "Invalid Google ID token"));
-
-        String googleSub = payload.getSubject();
-        String email = payload.getEmail();
-        String name = Optional.ofNullable((String) payload.get("name")).orElse(email);
-        String picture = (String) payload.get("picture");
-
-        User user = userRepository.upsertByGoogleSub(googleSub, email, name, picture);
-        Score score = scoreRepository.findByUserId(user.id()).orElse(Score.zero());
-
-        String jwt = sessionService.issue(user.id());
+        LoginWithGoogleUseCase.Result result =
+                loginWithGoogleUseCase.execute(request.getIdToken());
         return ResponseEntity.ok()
-                .headers(sessionService.buildSessionCookieHeader(jwt))
-                .body(ApiMappers.toUserWithScore(user, score));
+                .headers(sessionService.buildSessionCookieHeader(result.sessionToken()))
+                .body(ApiMappers.toUserWithScore(result.user(), result.score()));
     }
 
     @Override
     public ResponseEntity<Void> logout() {
+        // Stateless JWT — nothing to revoke server-side. Clearing the cookie is
+        // the entire transport-level effect of logout, so this stays in the
+        // controller (no use case needed).
         return ResponseEntity.noContent()
                 .headers(sessionService.buildExpiringCookieHeader())
                 .build();
