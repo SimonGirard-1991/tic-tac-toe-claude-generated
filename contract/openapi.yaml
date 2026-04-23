@@ -1,0 +1,247 @@
+openapi: 3.1.0
+info:
+  title: Tic Tac Toe API
+  version: 1.0.0
+  description: |
+    HTTP API contract for the Tic Tac Toe game. This document is the single
+    source of truth shared between the backend and frontend. It MUST NOT be
+    edited unilaterally during implementation — any change is a shared PR.
+
+    ## CORS
+    The backend listens on `http://localhost:3001` and allows cross-origin
+    requests from `http://localhost:5173` with credentials (cookies). The
+    frontend must send `credentials: "include"` on every request so the
+    `session` cookie is attached.
+
+    ## Authentication
+    Authentication is cookie-based. A successful `POST /auth/google` sets an
+    HTTP-only `session` cookie. All endpoints except `POST /auth/google`
+    require this cookie (see the global `security` setting).
+
+servers:
+  - url: http://localhost:3001
+    description: Local development backend
+
+security:
+  - cookieAuth: []
+
+tags:
+  - name: auth
+    description: Authentication endpoints
+  - name: me
+    description: Current user
+  - name: scores
+    description: Game results and leaderboard
+
+paths:
+  /auth/google:
+    post:
+      tags: [auth]
+      summary: Exchange a Google ID token for a session cookie
+      description: |
+        Verifies the provided Google ID token, upserts the user, and returns
+        the user with their current score. Sets an HTTP-only `session` cookie
+        used by all other endpoints.
+      security: []
+      operationId: loginWithGoogle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoogleLoginRequest'
+      responses:
+        '200':
+          description: Authenticated. Session cookie set.
+          headers:
+            Set-Cookie:
+              description: HTTP-only session cookie (e.g. `session=...; HttpOnly; Path=/; SameSite=Lax`).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserWithScore'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: Clear the session cookie
+      operationId: logout
+      responses:
+        '204':
+          description: Session cleared. The server sends a `Set-Cookie` header that expires the `session` cookie.
+          headers:
+            Set-Cookie:
+              description: Expired session cookie.
+              schema:
+                type: string
+
+  /me:
+    get:
+      tags: [me]
+      summary: Get the current user and score
+      operationId: getMe
+      responses:
+        '200':
+          description: The authenticated user with their score.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserWithScore'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /scores/result:
+    post:
+      tags: [scores]
+      summary: Record the result of a finished game
+      operationId: recordResult
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResultRequest'
+      responses:
+        '200':
+          description: The user's updated cumulative score.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Score'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /leaderboard:
+    get:
+      tags: [scores]
+      summary: Top players by wins
+      operationId: getLeaderboard
+      responses:
+        '200':
+          description: Leaderboard entries ordered by wins (descending).
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LeaderboardEntry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: session
+
+  responses:
+    BadRequest:
+      description: The request was malformed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: The request is missing or has an invalid session cookie.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    GoogleLoginRequest:
+      type: object
+      required: [idToken]
+      additionalProperties: false
+      properties:
+        idToken:
+          type: string
+          description: Google-issued ID token obtained on the frontend.
+          minLength: 1
+
+    ResultRequest:
+      type: object
+      required: [result]
+      additionalProperties: false
+      properties:
+        result:
+          type: string
+          enum: [WIN, LOSS, DRAW]
+
+    User:
+      type: object
+      required: [id, email, name]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          description: Stable user identifier.
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        picture:
+          type: string
+          format: uri
+          description: Optional profile picture URL.
+
+    Score:
+      type: object
+      required: [wins, losses, draws]
+      additionalProperties: false
+      properties:
+        wins:
+          type: integer
+          minimum: 0
+        losses:
+          type: integer
+          minimum: 0
+        draws:
+          type: integer
+          minimum: 0
+
+    UserWithScore:
+      type: object
+      required: [user, score]
+      additionalProperties: false
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        score:
+          $ref: '#/components/schemas/Score'
+
+    LeaderboardEntry:
+      type: object
+      required: [name, wins]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        picture:
+          type: string
+          format: uri
+        wins:
+          type: integer
+          minimum: 0
+
+    Error:
+      type: object
+      required: [code, message]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          description: Machine-readable error code.
+        message:
+          type: string
+          description: Human-readable error message.

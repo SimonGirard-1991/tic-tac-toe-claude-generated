@@ -1,0 +1,53 @@
+spring:
+  application:
+    name: tictactoe-backend
+
+  datasource:
+    url: jdbc:sqlite:./dev.db
+    driver-class-name: org.sqlite.JDBC
+    hikari:
+      # SQLite's file-level locking model is friendlier with a single
+      # connection — every request is serialised at the connection pool,
+      # which is fine for a single-user dev scaffold.
+      # TODO: revisit when swapping to Postgres — at that point bump to 10+
+      # and drop the single-connection constraint. Pool sizing and DB choice
+      # are coupled here, easy to forget.
+      maximum-pool-size: 1
+      minimum-idle: 1
+
+  jooq:
+    sql-dialect: SQLITE
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # SQLite doesn't support transactional DDL; Flyway will warn otherwise.
+    baseline-on-migrate: false
+
+server:
+  port: 3001
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+app:
+  # Unresolved `${VAR}` placeholders are caught at startup by AppProperties
+  # (Spring doesn't fail-fast on them by default). Missing any of these three
+  # will abort startup with a clear IllegalStateException.
+  google:
+    # Required — Google OAuth client id (audience for ID token verification).
+    client-id: ${GOOGLE_CLIENT_ID}
+  session:
+    # Required. Base64-encoded HMAC-SHA256 key (>= 32 bytes of entropy).
+    # Generate with:  openssl rand -base64 32
+    secret: ${SESSION_SECRET}
+    ttl: P7D
+    cookie-name: session
+  frontend-origin: http://localhost:5173
+
+logging:
+  level:
+    root: INFO
+    com.tictactoe.backend: DEBUG
+    org.jooq.tools.LoggerListener: DEBUG
