@@ -1,8 +1,16 @@
-import { AI, HUMAN, type Board, type Cell, type GameStatus, type Player } from '@/game/types'
+import {
+  opponent,
+  type Board,
+  type Cell,
+  type GameStatus,
+  type Player,
+} from '@/game/types'
 
-// INVARIANT: X (HUMAN) always moves first. `getStatus` infers whose turn it
-// is from the count of filled cells, so changing this assumption means
-// updating both this file and any place that seeds a new game.
+// INVARIANT: X always moves first. `getStatus` infers whose turn it is from
+// the count of filled cells, so changing this assumption means updating both
+// this file and any place that seeds a new game. Which side is "the human"
+// and which is "the AI" is a runtime choice (see `pickAiMove` / `toOutcome`),
+// not a fixed mapping to X/O.
 
 /** The eight winning triplets in row-major index space. */
 const WINNING_LINES: ReadonlyArray<readonly [number, number, number]> = [
@@ -26,7 +34,7 @@ export function getStatus(board: Board): GameStatus {
   if (board.every((cell) => cell !== null)) return { kind: 'draw' }
   const filled = board.filter((c) => c !== null).length
   // X always moves first.
-  return { kind: 'in_progress', turn: filled % 2 === 0 ? HUMAN : AI }
+  return { kind: 'in_progress', turn: filled % 2 === 0 ? 'X' : 'O' }
 }
 
 export function applyMove(board: Board, index: number, player: Player): Board {
@@ -42,22 +50,28 @@ export function applyMove(board: Board, index: number, player: Player): Board {
 
 /**
  * Minimax for 3x3 tic-tac-toe — exhaustive, no pruning needed (total
- * reachable states ≪ 9!). AI is the maximiser: +1 for AI win, -1 for human
- * win, 0 for draw. Depth is baked into the score so the AI prefers faster
- * wins and slower losses (otherwise it may "stall" a loss indefinitely).
+ * reachable states ≪ 9!). The AI is the maximiser regardless of which side
+ * (X or O) it plays: +1 for AI win, -1 for human win, 0 for draw. Depth is
+ * baked into the score so the AI prefers faster wins and slower losses
+ * (otherwise it may "stall" a loss indefinitely).
  */
-function minimax(board: Board, isMaxTurn: boolean, depth: number): number {
+function minimax(
+  board: Board,
+  aiPlayer: Player,
+  isMaxTurn: boolean,
+  depth: number,
+): number {
   const status = getStatus(board)
   if (status.kind === 'won') {
-    return status.winner === AI ? 10 - depth : depth - 10
+    return status.winner === aiPlayer ? 10 - depth : depth - 10
   }
   if (status.kind === 'draw') return 0
 
-  const player: Player = isMaxTurn ? AI : HUMAN
+  const player: Player = isMaxTurn ? aiPlayer : opponent(aiPlayer)
   let best = isMaxTurn ? -Infinity : Infinity
   for (let i = 0; i < 9; i++) {
     if (board[i] !== null) continue
-    const score = minimax(applyMove(board, i, player), !isMaxTurn, depth + 1)
+    const score = minimax(applyMove(board, i, player), aiPlayer, !isMaxTurn, depth + 1)
     best = isMaxTurn ? Math.max(best, score) : Math.min(best, score)
   }
   return best
@@ -67,12 +81,12 @@ function minimax(board: Board, isMaxTurn: boolean, depth: number): number {
  * Picks the AI's next move. Returns `null` only if the board has no empty
  * cells (terminal state) — callers should check `getStatus` first.
  */
-export function pickAiMove(board: Board): number | null {
+export function pickAiMove(board: Board, aiPlayer: Player): number | null {
   let bestScore = -Infinity
   let bestMove: number | null = null
   for (let i = 0; i < 9; i++) {
     if (board[i] !== null) continue
-    const score = minimax(applyMove(board, i, AI), false, 0)
+    const score = minimax(applyMove(board, i, aiPlayer), aiPlayer, false, 0)
     if (score > bestScore) {
       bestScore = score
       bestMove = i
@@ -83,10 +97,15 @@ export function pickAiMove(board: Board): number | null {
 
 /**
  * Maps a terminal `GameStatus` to the contract's ResultRequest.result enum,
- * from the *human's* perspective (what the backend records).
+ * from the *human's* perspective (what the backend records). The caller
+ * supplies which side the human played — the mapping inverts if the human
+ * is O and the AI is X.
  */
-export function toOutcome(status: GameStatus): 'WIN' | 'LOSS' | 'DRAW' | null {
+export function toOutcome(
+  status: GameStatus,
+  humanPlayer: Player,
+): 'WIN' | 'LOSS' | 'DRAW' | null {
   if (status.kind === 'draw') return 'DRAW'
-  if (status.kind === 'won') return status.winner === HUMAN ? 'WIN' : 'LOSS'
+  if (status.kind === 'won') return status.winner === humanPlayer ? 'WIN' : 'LOSS'
   return null
 }

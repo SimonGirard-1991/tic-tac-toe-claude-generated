@@ -1,24 +1,34 @@
 import { cn } from '@/lib/utils'
-import type { Board, GameStatus } from '@/game/types'
+import type { Board, GameStatus, Player } from '@/game/types'
 
 type Props = {
   board: Board
   status: GameStatus
+  /** Which side the human plays — drives the "(you)" / "(opponent)" label. */
+  humanPlayer: Player
   /** Called when the human clicks an empty cell on their turn. */
   onCellClick: (index: number) => void
   /** True while the AI's move is pending — disables the board. */
   disabled: boolean
 }
 
-function cellLabel(value: Board[number], index: number): string {
+function cellLabel(
+  value: Board[number],
+  index: number,
+  humanPlayer: Player,
+): string {
   const row = Math.floor(index / 3) + 1
   const col = (index % 3) + 1
   const occupant =
-    value === null ? 'empty' : value === 'X' ? 'X (you)' : 'O (opponent)'
+    value === null
+      ? 'empty'
+      : value === humanPlayer
+        ? `${value} (you)`
+        : `${value} (opponent)`
   return `Row ${row}, column ${col}, ${occupant}`
 }
 
-export function Board({ board, status, onCellClick, disabled }: Props) {
+export function Board({ board, status, humanPlayer, onCellClick, disabled }: Props) {
   const winningLine =
     status.kind === 'won' ? new Set(status.line) : null
 
@@ -38,7 +48,7 @@ export function Board({ board, status, onCellClick, disabled }: Props) {
           <button
             type="button"
             key={i}
-            aria-label={cellLabel(value, i)}
+            aria-label={cellLabel(value, i, humanPlayer)}
             aria-disabled={!isInteractive}
             disabled={!isInteractive}
             onClick={() => onCellClick(i)}

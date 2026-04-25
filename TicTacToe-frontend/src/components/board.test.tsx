@@ -58,6 +58,7 @@ describe('<Board />', () => {
       <Board
         board={empty}
         status={inProgressX}
+        humanPlayer="X"
         onCellClick={() => {}}
         disabled={false}
       />,
@@ -78,7 +79,7 @@ describe('<Board />', () => {
     ).toBeInTheDocument()
   })
 
-  it('reflects occupied cells in the accessible name', () => {
+  it('reflects occupied cells in the accessible name (human plays X)', () => {
     const mid = makeBoard([
       null, null, null,
       null, 'X',  null,
@@ -88,6 +89,7 @@ describe('<Board />', () => {
       <Board
         board={mid}
         status={inProgressX}
+        humanPlayer="X"
         onCellClick={() => {}}
         disabled={false}
       />,
@@ -98,6 +100,34 @@ describe('<Board />', () => {
     ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Row 3, column 3, O (opponent)' }),
+    ).toBeInTheDocument()
+  })
+
+  it('flips the "you"/"opponent" labels when the human plays O', () => {
+    // Human chose "AI starts", so the AI is X and the human is O. The
+    // accessible name is how a screen-reader user tells which mark is
+    // theirs — if this flips incorrectly they can't play. Exercises the
+    // humanPlayer prop end-to-end through cellLabel.
+    const mid = makeBoard([
+      null, null, null,
+      null, 'X',  null,
+      null, null, 'O',
+    ])
+    render(
+      <Board
+        board={mid}
+        status={inProgressX}
+        humanPlayer="O"
+        onCellClick={() => {}}
+        disabled={false}
+      />,
+    )
+
+    expect(
+      screen.getByRole('button', { name: 'Row 2, column 2, X (opponent)' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Row 3, column 3, O (you)' }),
     ).toBeInTheDocument()
   })
 
@@ -113,6 +143,7 @@ describe('<Board />', () => {
       <Board
         board={empty}
         status={inProgressX}
+        humanPlayer="X"
         onCellClick={onCellClick}
         disabled={false}
       />,
@@ -131,6 +162,7 @@ describe('<Board />', () => {
       <Board
         board={empty}
         status={inProgressX}
+        humanPlayer="X"
         onCellClick={() => {}}
         disabled={true}
       />,
@@ -154,6 +186,7 @@ describe('<Board />', () => {
       <Board
         board={won}
         status={status}
+        humanPlayer="X"
         onCellClick={() => {}}
         disabled={false}
       />,
@@ -180,6 +213,7 @@ describe('<Board />', () => {
       <Board
         board={mid}
         status={{ kind: 'in_progress', turn: 'O' }}
+        humanPlayer="X"
         onCellClick={onCellClick}
         disabled={false}
       />,
@@ -207,6 +241,7 @@ describe('<Board />', () => {
       <Board
         board={mid}
         status={inProgressX}
+        humanPlayer="X"
         onCellClick={() => {}}
         disabled={false}
       />,

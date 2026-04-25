@@ -20,6 +20,12 @@ export type GameStatus =
   | { kind: 'won'; winner: Player; line: readonly [number, number, number] }
   | { kind: 'draw' }
 
-/** Human plays X, AI plays O. Centralised so UI and logic never diverge. */
-export const HUMAN: Player = 'X'
-export const AI: Player = 'O'
+/**
+ * X always moves first (tic-tac-toe convention; `getStatus` relies on this to
+ * infer whose turn it is from cell-count parity). The human plays either X
+ * (starts) or O (AI starts) — the choice is a runtime input to `useGame`,
+ * not a module-level constant, so we can't bake HUMAN/AI identities here.
+ */
+export function opponent(p: Player): Player {
+  return p === 'X' ? 'O' : 'X'
+}
